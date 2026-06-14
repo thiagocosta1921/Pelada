@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pelada">
+<meta name="theme-color" content="#0f1923">
+<title>Pelada Manager</title>
+<link rel="manifest" id="pwa-manifest">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --grass: #2d7a3a;
+    --grass-light: #35913f;
+    --grass-line: rgba(255,255,255,0.55);
+    --bg: #0f1923;
+    --surface: #1a2535;
+    --surface2: #243044;
+    --border: #2e3f58;
+    --accent: #f5c518;
+    --accent2: #3ecf8e;
+    --danger: #e05c5c;
+    --text: #e8edf5;
+    --text-muted: #7a8fa8;
+    --shadow: 0 4px 24px rgba(0,0,0,0.4);
+    --radius: 12px;
+  }
+  [data-theme="light"] {
+    --bg: #f0f4f8;
+    --surface: #ffffff;
+    --surface2: #e8edf5;
+    --border: #cdd5e0;
+    --text: #1a2535;
+    --text-muted: #5a6a80;
+    --shadow: 0 4px 24px rgba(0,0,0,0.1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; transition: background 0.3s, color 0.3s; }
+
+  /* ---- NAV ---- */
+  .nav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; height: 60px; position: sticky; top: 0; z-index: 100; }
+  .nav-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.2rem; }
+  .nav-brand span { color: var(--accent); }
+  .nav-ball { font-size: 1.5rem; }
+  .nav-actions { display: flex; gap: 8px; align-items: center; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px; border: none; cursor: pointer; font-size: 0.875rem; font-weight: 600; transition: all 0.15s; text-decoration: none; }
+  .btn-primary { background: var(--accent); color: #0f1923; }
+  .btn-primary:hover { background: #ffd740; }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover { background: var(--border); }
+  .btn-success { background: var(--accent2); color: #0f1923; }
+  .btn-success:hover { filter: brightness(1.1); }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-danger:hover { filter: brightness(1.1); }
+  .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
+  .btn-icon { padding: 8px; }
+  .theme-toggle { background: none; border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 6px 10px; cursor: pointer; font-size: 1rem; }
+
+  /* ---- PAGES ---- */
+  .page { display: none; padding: 24px; max-width: 1200px; margin: 0 auto; }
+  .page.active { display: block; }
+
+  /* ---- HOME ---- */
+  .hero { text-align: center; padding: 32px 0 24px; }
+  .hero h1 { font-size: 2.2rem; font-weight: 800; margin-bottom: 8px; }
+  .hero h1 span { color: var(--accent); }
+  .hero p { color: var(--text-muted); font-size: 1rem; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 20px; }
+  .card-title { font-size: 1rem; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  .card-title .icon { color: var(--accent); }
+
+  textarea.player-input { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 12px; color: var(--text); font-size: 0.9rem; resize: vertical; min-height: 120px; }
+  textarea.player-input:focus { outline: none; border-color: var(--accent); }
+
+  .config-row { display: flex; gap: 16px; flex-wrap: wrap; }
+  .config-group { flex: 1; min-width: 160px; }
+  .config-group label { display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+  .config-group select, .config-group input[type=number] { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px; color: var(--text); font-size: 0.9rem; }
+  .config-group select:focus, .config-group input[type=number]:focus { outline: none; border-color: var(--accent); }
+
+  .status-bar { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+  .status-chip { background: var(--surface2); border: 1px solid var(--border); border-radius: 20px; padding: 5px 14px; font-size: 0.82rem; font-weight: 600; }
+  .status-chip.ok { border-color: var(--accent2); color: var(--accent2); }
+  .status-chip.warn { border-color: var(--accent); color: var(--accent); }
+  .status-chip.err { border-color: var(--danger); color: var(--danger); }
+
+  .player-tags { display: flex; flex-wrap: wrap; gap: 6px; max-height: 220px; overflow-y: auto; padding: 4px 0; }
+  .player-tag { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; }
+  .player-tag.found { background: rgba(62,207,142,0.12); border: 1px solid var(--accent2); color: var(--accent2); }
+  .player-tag.not-found { background: rgba(224,92,92,0.12); border: 1px solid var(--danger); color: var(--danger); }
+
+  /* ---- RESULTS ---- */
+  .balance-bar-wrap { display: flex; align-items: center; gap: 12px; margin: 16px 0; }
+  .balance-bar-bg { flex: 1; height: 8px; background: var(--surface2); border-radius: 4px; overflow: hidden; }
+  .balance-bar-fill { height: 100%; border-radius: 4px; transition: width 0.6s cubic-bezier(.22,1,.36,1); }
+  .balance-score { font-weight: 700; font-size: 0.9rem; }
+
+  .teams-grid { display: grid; gap: 24px; }
+  .teams-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+  .teams-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+  .teams-grid.cols-4 { grid-template-columns: repeat(2, 1fr); }
+  @media (max-width: 768px) { .teams-grid.cols-2, .teams-grid.cols-3, .teams-grid.cols-4 { grid-template-columns: 1fr; } }
+
+  /* ---- SOCCER FIELD ---- */
+  .team-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .team-header { padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); }
+  .team-name { font-weight: 800; font-size: 1rem; }
+  .team-strength { font-size: 0.78rem; font-weight: 700; color: var(--accent); background: rgba(245,197,24,0.1); padding: 3px 10px; border-radius: 12px; }
+
+  .field-wrap { padding: 10px; }
+  .soccer-field { position: relative; background: var(--grass); border-radius: 8px; overflow: hidden; width: 100%; aspect-ratio: 7/10; }
+  .soccer-field::before { content: ''; position: absolute; inset: 8px; border: 2px solid var(--grass-line); border-radius: 4px; pointer-events: none; z-index: 1; }
+  .field-midline { position: absolute; left: 8px; right: 8px; top: 50%; height: 2px; background: var(--grass-line); z-index: 1; }
+  .field-circle { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 25%; padding-bottom: 25%; border: 2px solid var(--grass-line); border-radius: 50%; z-index: 1; }
+  .field-goal-top { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); width: 30%; height: 8%; border: 2px solid var(--grass-line); border-top: none; z-index: 1; }
+  .field-goal-bot { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 30%; height: 8%; border: 2px solid var(--grass-line); border-bottom: none; z-index: 1; }
+  .field-stripe { position: absolute; inset: 0; background: repeating-linear-gradient(to bottom, rgba(0,0,0,0.03) 0px, rgba(0,0,0,0.03) 20px, transparent 20px, transparent 40px); pointer-events: none; }
+  .player-dot { position: absolute; transform: translate(-50%, -50%); z-index: 5; display: flex; flex-direction: column; align-items: center; cursor: default; }
+  .player-dot-circle { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1rem; border: 2.5px solid rgba(255,255,255,0.6); box-shadow: 0 2px 8px rgba(0,0,0,0.4); }
+  .player-dot-name { font-size: 0.55rem; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.8); margin-top: 2px; white-space: nowrap; max-width: 52px; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+  .player-dot-badge { position: absolute; top: -4px; right: -4px; font-size: 0.42rem; font-weight: 800; background: var(--accent); color: #0f1923; padding: 1px 4px; border-radius: 6px; line-height: 1.4; }
+
+  /* ---- TABLE VIEW ---- */
+  .table-view { display: none; }
+  .table-view.active { display: block; }
+  .player-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+  .player-table th { background: var(--surface2); padding: 8px 12px; text-align: left; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+  .player-table td { padding: 7px 12px; border-bottom: 1px solid var(--border); }
+  .player-table tr:hover td { background: var(--surface2); }
+
+  .pedra-badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 800; }
+  .pedra-AA { background: #ffd700; color: #000; }
+  .pedra-A  { background: #3ecf8e; color: #000; }
+  .pedra-B1,.pedra-B2,.pedra-B3 { background: #5b8cff; color: #fff; }
+  .pedra-C  { background: #8b6fc7; color: #fff; }
+  .pedra-D  { background: #f0884a; color: #fff; }
+  .pedra-E  { background: #7a8fa8; color: #fff; }
+
+  .pos-badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 600; background: var(--surface2); border: 1px solid var(--border); }
+
+  /* ---- MANAGE PAGE ---- */
+  .manage-toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .db-table-wrap { overflow-x: auto; }
+  .db-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+  .db-table th { background: var(--surface2); padding: 9px 12px; text-align: left; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); white-space: nowrap; }
+  .db-table td { padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .db-table tr:hover td { background: var(--surface2); }
+  .editable-cell input, .editable-cell select { background: transparent; border: 1px solid var(--border); border-radius: 4px; padding: 3px 6px; color: var(--text); width: 100%; min-width: 60px; font-size: 0.84rem; }
+  .editable-cell input:focus, .editable-cell select:focus { outline: none; border-color: var(--accent); }
+  .search-input { flex: 1; min-width: 180px; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; color: var(--text); font-size: 0.9rem; }
+  .search-input:focus { outline: none; border-color: var(--accent); }
+
+  /* ---- MODAL ---- */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .modal-overlay.hidden { display: none; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; max-width: 460px; width: 100%; box-shadow: var(--shadow); }
+  .modal h3 { font-size: 1rem; font-weight: 700; margin-bottom: 16px; }
+  .form-row { margin-bottom: 12px; }
+  .form-row label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 5px; }
+  .form-row input, .form-row select, .form-row textarea { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px; color: var(--text); font-size: 0.9rem; }
+  .form-row input:focus, .form-row select:focus, .form-row textarea:focus { outline: none; border-color: var(--accent); }
+  .form-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+
+  /* ---- MISC ---- */
+  .view-toggle { display: flex; gap: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .view-toggle button { flex: 1; padding: 7px 14px; background: var(--surface2); border: none; color: var(--text-muted); cursor: pointer; font-size: 0.82rem; font-weight: 600; transition: all 0.15s; }
+  .view-toggle button.active { background: var(--accent); color: #0f1923; }
+
+  .alert { padding: 12px 16px; border-radius: 8px; font-size: 0.875rem; margin-bottom: 12px; }
+  .alert-warn { background: rgba(245,197,24,0.1); border: 1px solid rgba(245,197,24,0.3); color: var(--accent); }
+  .alert-err { background: rgba(224,92,92,0.1); border: 1px solid rgba(224,92,92,0.3); color: var(--danger); }
+
+  .action-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+  .divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+  .dot-emoji { font-size: 1.15rem; }
+  .field-view { display: block; }
+  .hidden { display: none !important; }
+
+  /* Print */
+  @media print {
+    .nav, .action-bar, .view-toggle, #config-section, #input-section, #manage-btn-wrap { display: none !important; }
+    .teams-grid { grid-template-columns: repeat(2, 1fr) !important; }
+  }
+</style>
+</head>
+<body data-theme="dark">
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="nav-brand">
+    <span class="nav-ball">⚽</span>
+    <span>Pelada <span>Manager</span></span>
+  </div>
+  <div class="nav-actions">
+    <button class="theme-toggle" onclick="toggleTheme()" title="Alternar tema">🌙</button>
+    <button class="btn btn-secondary" onclick="showPage('manage')">🗂 Base de Jogadores</button>
+  </div>
+</nav>
+
+<!-- HOME PAGE -->
+<div class="page active" id="page-home">
+  <div class="hero">
+    <h1>Divisão de <span>Times</span></h1>
+    <p>Cole os nomes dos jogadores, configure e gere times equilibrados automaticamente.</p>
+  </div>
+
+  <div class="card" id="input-section">
+    <div class="card-title"><span class="icon">📋</span> Jogadores da Pelada</div>
+    <textarea class="player-input" id="player-input" placeholder="Cole ou digite os nomes dos jogadores (um por linha)&#10;&#10;Ex:&#10;Kauã&#10;Juninho&#10;Bellini&#10;Lins" oninput="parsePlayers()"></textarea>
+    <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+      <button class="btn btn-secondary btn-sm" onclick="pasteExample()">📌 Exemplo</button>
+      <button class="btn btn-secondary btn-sm" onclick="clearInput()">🗑 Limpar</button>
+    </div>
+  </div>
+
+  <div class="card" id="players-status" style="display:none;">
+    <div class="card-title"><span class="icon">👥</span> Jogadores Detectados</div>
+    <div class="status-bar" id="status-chips"></div>
+    <div class="player-tags" id="player-tags-wrap"></div>
+  </div>
+
+  <div class="card" id="config-section" style="display:none;">
+    <div class="card-title"><span class="icon">⚙️</span> Configuração dos Times</div>
+    <div class="config-row">
+      <div class="config-group">
+        <label>Número de Times</label>
+        <select id="num-teams" onchange="validateConfig()">
+          <option value="2">2 times</option>
+          <option value="3">3 times</option>
+          <option value="4">4 times</option>
+          <option value="5">5 times</option>
+          <option value="6">6 times</option>
+        </select>
+      </div>
+      <div class="config-group">
+        <label>Jogadores por Time</label>
+        <input type="number" id="players-per-team" value="5" min="3" max="11" onchange="validateConfig()">
+      </div>
+    </div>
+    <div id="config-alert" style="margin-top:10px;"></div>
+    <div style="margin-top:14px;">
+      <button class="btn btn-primary" onclick="generateTeams()" id="gen-btn">⚽ Gerar Times</button>
+    </div>
+  </div>
+
+  <div id="results-section" class="hidden">
+    <hr class="divider">
+    <div class="card">
+      <div class="card-title"><span class="icon">📊</span> Equilíbrio dos Times</div>
+      <div class="balance-bar-wrap">
+        <div class="balance-bar-bg"><div class="balance-bar-fill" id="balance-fill" style="width:0%;background:var(--accent2)"></div></div>
+        <span class="balance-score" id="balance-score">–</span>
+      </div>
+      <p style="font-size:0.8rem; color:var(--text-muted);" id="balance-desc"></p>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+      <div class="view-toggle">
+        <button class="active" id="view-field-btn" onclick="setView('field')">🏟 Campo</button>
+        <button id="view-table-btn" onclick="setView('table')">📋 Tabela</button>
+      </div>
+      <div class="action-bar" style="margin-top:0;">
+        <button class="btn btn-secondary btn-sm" onclick="generateTeams()">🔄 Gerar Novamente</button>
+        <button class="btn btn-secondary btn-sm" onclick="shuffleTeams()">🔀 Embaralhar</button>
+        <button class="btn btn-secondary btn-sm" onclick="exportPDF()">📄 PDF</button>
+        <button class="btn btn-secondary btn-sm" onclick="exportExcel()">📊 Excel</button>
+        <button class="btn btn-secondary btn-sm" onclick="window.print()">🖨 Imprimir</button>
+      </div>
+    </div>
+
+    <div class="teams-grid" id="teams-grid"></div>
+  </div>
+</div>
+
+<!-- MANAGE PAGE -->
+<div class="page" id="page-manage">
+  <div style="display:flex; align-items:center; gap:12px; margin-bottom:20px; flex-wrap:wrap;">
+    <button class="btn btn-secondary" onclick="showPage('home')">← Voltar</button>
+    <h2 style="font-size:1.3rem; font-weight:800;">🗂 Base de Jogadores</h2>
+    <span style="color:var(--text-muted); font-size:0.85rem;" id="db-count-label"></span>
+  </div>
+  <div class="manage-toolbar">
+    <input class="search-input" id="db-search" placeholder="🔍 Buscar jogador..." oninput="renderDB()">
+    <button class="btn btn-primary" onclick="openAddModal()">➕ Novo Jogador</button>
+    <label class="btn btn-secondary" style="cursor:pointer;">
+      📥 Importar Excel
+      <input type="file" accept=".xlsx,.xls" style="display:none;" onchange="importExcel(event)">
+    </label>
+    <button class="btn btn-secondary" onclick="exportDBExcel()">📤 Exportar Excel</button>
+  </div>
+  <div class="card" style="padding:0; overflow:hidden;">
+    <div class="db-table-wrap">
+      <table class="db-table">
+        <thead>
+          <tr>
+            <th>Nome</th><th>Posição</th><th>Pos. Sec.</th><th>Pedra</th><th>Nível</th><th>Impacto</th><th>Obs</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="db-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ADD/EDIT MODAL -->
+<div class="modal-overlay hidden" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <h3 id="modal-title">Adicionar Jogador</h3>
+    <div class="form-row"><label>Nome *</label><input id="f-nome" type="text"></div>
+    <div class="form-row"><label>Posição Principal *</label>
+      <select id="f-pos">
+        <option>Fixo</option><option>Ala</option><option>Meia</option><option>Pivô</option><option>Goleiro</option>
+      </select>
+    </div>
+    <div class="form-row"><label>Posição Secundária</label>
+      <select id="f-pos2">
+        <option value="">—</option><option>Fixo</option><option>Ala</option><option>Meia</option><option>Pivô</option><option>Goleiro</option>
+      </select>
+    </div>
+    <div class="form-row"><label>Classificação Pedra *</label>
+      <select id="f-pedra">
+        <option>AA</option><option>A</option><option>B1</option><option>B2</option><option>B3</option><option>C</option><option>D</option><option>E</option>
+      </select>
+    </div>
+    <div class="form-row"><label>Nível (0–5)</label><input id="f-nivel" type="number" min="0" max="5" step="0.1"></div>
+    <div class="form-row"><label>Nota de Impacto (1–5)</label>
+      <select id="f-impacto">
+        <option value="1">1 – Pouco impacto</option><option value="2">2 – Impacto baixo</option>
+        <option value="3" selected>3 – Impacto médio</option><option value="4">4 – Impacto alto</option>
+        <option value="5">5 – Extremamente desequilibrante</option>
+      </select>
+    </div>
+    <div class="form-row"><label>Observações</label><textarea id="f-obs" rows="2"></textarea></div>
+    <div class="form-actions">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveModal()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+//  DATA
+// ============================================================
+const PEDRA_SCORE = { AA:6, A:5, B1:4, B2:3.3, B3:2.7, C:2, D:1.3, E:0.7 };
+const POS_EMOJI = { Fixo:'🛡', Ala:'⚡', Meia:'🎯', 'Pivô':'🔥', Goleiro:'🧤' };
+const TEAM_COLORS = ['#e05c5c','#5b8cff','#3ecf8e','#f5c518','#c97ef0','#f0884a'];
+
+let DB = [
+  {nome:'Antunes',pos:'Fixo',pos2:'',pedra:'B1',nivel:3.8,impacto:3,obs:''},
+  {nome:'Thiago',pos:'Fixo',pos2:'',pedra:'B1',nivel:3.8,impacto:3,obs:''},
+  {nome:'Condé',pos:'Fixo',pos2:'',pedra:'B1',nivel:3.5,impacto:3,obs:''},
+  {nome:'Xereca',pos:'Fixo',pos2:'',pedra:'B2',nivel:3,impacto:2,obs:''},
+  {nome:'Ygor',pos:'Fixo',pos2:'',pedra:'A',nivel:4.2,impacto:4,obs:''},
+  {nome:'Antônio',pos:'Fixo',pos2:'',pedra:'B3',nivel:2,impacto:2,obs:''},
+  {nome:'Serginho',pos:'Fixo',pos2:'',pedra:'B2',nivel:2.8,impacto:2,obs:''},
+  {nome:'Erickin',pos:'Fixo',pos2:'',pedra:'A',nivel:4.3,impacto:4,obs:''},
+  {nome:'Felipe',pos:'Fixo',pos2:'',pedra:'B3',nivel:2,impacto:1,obs:''},
+  {nome:'Júlio',pos:'Fixo',pos2:'',pedra:'C',nivel:1,impacto:1,obs:''},
+  {nome:'Gabe',pos:'Fixo',pos2:'',pedra:'A',nivel:4.2,impacto:4,obs:''},
+  {nome:'Sales',pos:'Ala',pos2:'',pedra:'B3',nivel:2.1,impacto:2,obs:''},
+  {nome:'Fraga',pos:'Ala',pos2:'',pedra:'C',nivel:1.2,impacto:1,obs:''},
+  {nome:'Picorelli',pos:'Ala',pos2:'',pedra:'B1',nivel:3.8,impacto:3,obs:''},
+  {nome:'Coimbra',pos:'Ala',pos2:'',pedra:'B2',nivel:2.5,impacto:2,obs:''},
+  {nome:'Igor',pos:'Ala',pos2:'',pedra:'B2',nivel:2.3,impacto:2,obs:''},
+  {nome:'HD',pos:'Ala',pos2:'',pedra:'A',nivel:4,impacto:4,obs:''},
+  {nome:'Enrico',pos:'Ala',pos2:'',pedra:'C',nivel:1.2,impacto:1,obs:''},
+  {nome:'Ignácio',pos:'Ala',pos2:'',pedra:'B3',nivel:2.5,impacto:2,obs:''},
+  {nome:'Punheta',pos:'Ala',pos2:'',pedra:'B2',nivel:2.5,impacto:2,obs:''},
+  {nome:'Lins',pos:'Ala',pos2:'',pedra:'A',nivel:4.4,impacto:5,obs:''},
+  {nome:'Lavinas',pos:'Ala',pos2:'',pedra:'B2',nivel:2.3,impacto:2,obs:''},
+  {nome:'Bernardo Sarr',pos:'Ala',pos2:'',pedra:'B3',nivel:2.2,impacto:2,obs:''},
+  {nome:'Antonio Pinto',pos:'Ala',pos2:'',pedra:'C',nivel:1.3,impacto:1,obs:''},
+  {nome:'Chain',pos:'Ala',pos2:'',pedra:'A',nivel:4,impacto:4,obs:''},
+  {nome:'Juninho',pos:'Meia',pos2:'',pedra:'A',nivel:4.8,impacto:5,obs:''},
+  {nome:'Renan',pos:'Meia',pos2:'',pedra:'B1',nivel:3.5,impacto:3,obs:''},
+  {nome:'Vinição',pos:'Meia',pos2:'',pedra:'B1',nivel:3.2,impacto:3,obs:''},
+  {nome:'Hélio',pos:'Meia',pos2:'',pedra:'A',nivel:4.2,impacto:4,obs:''},
+  {nome:'Theo',pos:'Meia',pos2:'',pedra:'B3',nivel:2.2,impacto:2,obs:''},
+  {nome:'Samuel',pos:'Meia',pos2:'',pedra:'B2',nivel:2.2,impacto:2,obs:''},
+  {nome:'Layer',pos:'Meia',pos2:'',pedra:'B1',nivel:3.9,impacto:3,obs:''},
+  {nome:'Kauã',pos:'Meia',pos2:'',pedra:'AA',nivel:5,impacto:5,obs:''},
+  {nome:'Zoide',pos:'Meia',pos2:'',pedra:'B3',nivel:1.8,impacto:1,obs:''},
+  {nome:'Pethu',pos:'Pivô',pos2:'',pedra:'A',nivel:4.3,impacto:4,obs:''},
+  {nome:'Bellini',pos:'Pivô',pos2:'',pedra:'A',nivel:4.7,impacto:5,obs:''},
+  {nome:'Davi',pos:'Pivô',pos2:'',pedra:'A',nivel:4.5,impacto:4,obs:''},
+  {nome:'Lukinha',pos:'Pivô',pos2:'',pedra:'A',nivel:4.5,impacto:4,obs:''},
+  {nome:'DG',pos:'Pivô',pos2:'',pedra:'C',nivel:1.4,impacto:1,obs:''},
+  {nome:'Miguel',pos:'Pivô',pos2:'',pedra:'B3',nivel:2.5,impacto:2,obs:''},
+  {nome:'Francisco',pos:'Pivô',pos2:'',pedra:'B2',nivel:2.5,impacto:2,obs:''},
+  {nome:'Tavares',pos:'Pivô',pos2:'',pedra:'B1',nivel:3.2,impacto:3,obs:''},
+  {nome:'Botti',pos:'Pivô',pos2:'',pedra:'A',nivel:4.8,impacto:5,obs:''},
+];
+
+loadDB();
+
+function saveDB(){ try{ localStorage.setItem('pelada_db', JSON.stringify(DB)); }catch(e){} }
+function loadDB(){ try{ const d=localStorage.getItem('pelada_db'); if(d) DB=JSON.parse(d); }catch(e){} }
+
+function playerScore(p){
+  return (PEDRA_SCORE[p.pedra]||0)*2 + (p.nivel||0)*0.8 + (p.impacto||3)*0.4;
+}
+
+// ============================================================
+//  PAGES
+// ============================================================
+function showPage(p){
+  document.querySelectorAll('.page').forEach(el=>el.classList.remove('active'));
+  document.getElementById('page-'+p).classList.add('active');
+  if(p==='manage') renderDB();
+}
+
+function toggleTheme(){
+  const body=document.body;
+  const t = body.dataset.theme==='dark' ? 'light' : 'dark';
+  body.dataset.theme=t;
+  document.querySelector('.theme-toggle').textContent = t==='dark'?'🌙':'☀️';
+}
+
+// ============================================================
+//  HOME – PLAYER INPUT
+// ============================================================
+let parsedPlayers = [];
+
+function parsePlayers(){
+  const raw = document.getElementById('player-input').value;
+  const names = raw.split('\n').map(s=>s.trim()).filter(Boolean);
+  if(!names.length){
+    document.getElementById('players-status').style.display='none';
+    document.getElementById('config-section').style.display='none';
+    document.getElementById('results-section').classList.add('hidden');
+    parsedPlayers=[];
+    return;
+  }
+
+  parsedPlayers = names.map(n=>{
+    const found = DB.find(p=>p.nome.toLowerCase()===n.toLowerCase());
+    return found ? {...found, _found:true} : {nome:n, pos:'Ala', pedra:'C', nivel:1, impacto:1, _found:false};
+  });
+
+  const found = parsedPlayers.filter(p=>p._found).length;
+  const notFound = parsedPlayers.length - found;
+
+  document.getElementById('players-status').style.display='block';
+  document.getElementById('config-section').style.display='block';
+
+  document.getElementById('status-chips').innerHTML = `
+    <span class="status-chip ok">✅ ${found} encontrados</span>
+    ${notFound?`<span class="status-chip err">❌ ${notFound} não encontrados</span>`:''}
+    <span class="status-chip">👥 ${parsedPlayers.length} total</span>
+  `;
+
+  document.getElementById('player-tags-wrap').innerHTML = parsedPlayers.map(p=>
+    `<span class="player-tag ${p._found?'found':'not-found'}">
+      ${POS_EMOJI[p.pos]||'👤'} ${p.nome}${!p._found?' ⚠️':''}
+    </span>`
+  ).join('');
+
+  validateConfig();
+}
+
+function validateConfig(){
+  const n = parseInt(document.getElementById('num-teams').value)||2;
+  const ppt = parseInt(document.getElementById('players-per-team').value)||5;
+  const total = parsedPlayers.length;
+  const needed = n * ppt;
+  const el = document.getElementById('config-alert');
+  const btn = document.getElementById('gen-btn');
+  if(ppt<3||ppt>11){ el.innerHTML='<div class="alert alert-err">Jogadores por time: 3 a 11.</div>'; btn.disabled=true; return; }
+  if(total<needed){ el.innerHTML=`<div class="alert alert-warn">⚠️ Precisa de ${needed} jogadores para ${n} times × ${ppt}. Você tem ${total}.</div>`; btn.disabled=true; return; }
+  el.innerHTML = total>needed ? `<div class="alert alert-warn">⚠️ ${total-needed} jogador(es) ficarão de fora.</div>` : '';
+  btn.disabled=false;
+}
+
+function pasteExample(){
+  document.getElementById('player-input').value = 'Kauã\nJuninho\nBellini\nLins\nHD\nErickin\nYgor\nGabe\nDavi\nLukinha\nPickorelli\nLayer\nRenan\nVinição\nTavares\nAntunes\nThiago\nCondé\nFrancisco\nMiguel';
+  parsePlayers();
+}
+function clearInput(){ document.getElementById('player-input').value=''; parsePlayers(); }
+
+// ============================================================
+//  TEAM GENERATION
+// ============================================================
+let currentTeams = [];
+
+function generateTeams(){
+  const n = parseInt(document.getElementById('num-teams').value)||2;
+  const ppt = parseInt(document.getElementById('players-per-team').value)||5;
+  const total = n * ppt;
+  const pool = [...parsedPlayers].slice(0, total);
+  currentTeams = buildBalancedTeams(pool, n, ppt);
+  renderResults();
+}
+
+function shuffleTeams(){
+  const n = parseInt(document.getElementById('num-teams').value)||2;
+  const ppt = parseInt(document.getElementById('players-per-team').value)||5;
+  const total = n * ppt;
+  const pool = [...parsedPlayers].slice(0, total);
+  // shuffle pool
+  for(let i=pool.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [pool[i],pool[j]]=[pool[j],pool[i]]; }
+  currentTeams = buildBalancedTeams(pool, n, ppt);
+  renderResults();
+}
+
+function buildBalancedTeams(players, n, ppt){
+  // Sort by score descending
+  const sorted = [...players].sort((a,b)=>playerScore(b)-playerScore(a));
+  
+  // Initialize teams
+  const teams = Array.from({length:n},(_,i)=>({
+    id:i, nome:`Time ${String.fromCharCode(65+i)}`, players:[], strength:0, color:TEAM_COLORS[i%TEAM_COLORS.length]
+  }));
+
+  // Snake draft with slight randomness for variety
+  let dir = 1, idx = 0;
+  for(let i=0;i<sorted.length;i++){
+    const p = sorted[i];
+    // Find team with min strength (with pos balancing bonus)
+    let best = teams.sort((a,b)=>{
+      const sa = a.strength + posBonus(a,p);
+      const sb = b.strength + posBonus(b,p);
+      return sa - sb;
+    })[0];
+    best.players.push(p);
+    best.strength += playerScore(p);
+  }
+
+  // Restore order
+  teams.sort((a,b)=>a.id-b.id);
+  teams.forEach(t=>t.strength=t.players.reduce((s,p)=>s+playerScore(p),0));
+  return teams;
+}
+
+function posBonus(team, player){
+  // penalize if team already has too many of this position
+  const same = team.players.filter(p=>p.pos===player.pos).length;
+  return same * 1.5;
+}
+
+// ============================================================
+//  RENDER RESULTS
+// ============================================================
+function renderResults(){
+  document.getElementById('results-section').classList.remove('hidden');
+
+  // Balance score
+  const strengths = currentTeams.map(t=>t.strength);
+  const max = Math.max(...strengths), min = Math.min(...strengths);
+  const avg = strengths.reduce((a,b)=>a+b,0)/strengths.length;
+  const diff = max - min;
+  const score = Math.max(0, Math.round(100 - (diff/avg)*100));
+  document.getElementById('balance-fill').style.width = score+'%';
+  document.getElementById('balance-fill').style.background = score>=85?'var(--accent2)':score>=65?'var(--accent)':'var(--danger)';
+  document.getElementById('balance-score').textContent = score+'%';
+  document.getElementById('balance-desc').textContent = score>=85?'Times muito equilibrados! ✅':score>=65?'Times razoavelmente equilibrados.':'Desequilíbrio detectado – tente gerar novamente.';
+
+  // Grid cols
+  const grid = document.getElementById('teams-grid');
+  const n = currentTeams.length;
+  grid.className = 'teams-grid ' + (n<=2?'cols-2':n===3?'cols-3':'cols-4');
+  grid.innerHTML = currentTeams.map(t=>renderTeamCard(t)).join('');
+  setView(document.getElementById('view-field-btn').classList.contains('active')?'field':'table');
+}
+
+function renderTeamCard(team){
+  const fieldHTML = renderField(team);
+  const tableHTML = renderTeamTable(team);
+  const totalStr = team.strength.toFixed(1);
+  return `
+  <div class="team-card">
+    <div class="team-header" style="border-left:4px solid ${team.color};">
+      <span class="team-name" style="color:${team.color};">${team.nome}</span>
+      <span class="team-strength">⚡ Força ${totalStr}</span>
+    </div>
+    <div class="field-view field-wrap">${fieldHTML}</div>
+    <div class="table-view" style="display:none; padding:0;">
+      <table class="player-table">${tableHTML}</table>
+    </div>
+  </div>`;
+}
+
+function renderField(team){
+  const players = team.players;
+  const positions = assignPositions(players);
+  let dots = '';
+  positions.forEach(({p, x, y})=>{
+    const emoji = POS_EMOJI[p.pos]||'👤';
+    const pedraClass = 'pedra-'+p.pedra.replace(/[^A-Za-z0-9]/g,'');
+    dots += `
+      <div class="player-dot" style="left:${x}%;top:${y}%;">
+        <div class="player-dot-circle" style="background:${team.color}88;">
+          <span>${emoji}</span>
+          <span class="player-dot-badge">${p.pedra}</span>
+        </div>
+        <div class="player-dot-name">${p.nome.split(' ')[0]}</div>
+      </div>`;
+  });
+  return `
+  <div class="soccer-field">
+    <div class="field-stripe"></div>
+    <div class="field-midline"></div>
+    <div class="field-circle"></div>
+    <div class="field-goal-top"></div>
+    <div class="field-goal-bot"></div>
+    ${dots}
+  </div>`;
+}
+
+function assignPositions(players){
+  const zones = { Goleiro:[], Fixo:[], Ala:[], Meia:[], 'Pivô':[] };
+  players.forEach(p=>{ (zones[p.pos]||(zones['Ala'])).push(p); });
+
+  const result = [];
+  const used = new Set();
+
+  function place(p, x, yBase, yStep, idx, total){
+    const spread = total<=1?0:((idx/(total-1))-0.5)*0.6;
+    result.push({p, x, y: Math.round((yBase + spread*30)*100)/100});
+  }
+
+  // Society field: GK top, Fixo defense, Ala/Meia center, Pivot attack
+  const gks = zones['Goleiro']; 
+  gks.forEach((p,i)=>result.push({p,x:50,y:8}));
+
+  const fixos = zones['Fixo'];
+  fixos.forEach((p,i)=>place(p, fixos.length===1?50: 25+i*(50/(fixos.length-1||1)), 22, 0, i, fixos.length));
+
+  const alas = zones['Ala'];
+  alas.forEach((p,i)=>{ const x = i%2===0?20:80; const y=35+Math.floor(i/2)*12; result.push({p,x,y}); });
+
+  const meias = zones['Meia'];
+  meias.forEach((p,i)=>place(p, meias.length===1?50:25+i*(50/(meias.length-1||1)), 55, 0, i, meias.length));
+
+  const pivos = zones['Pivô'];
+  pivos.forEach((p,i)=>place(p, pivos.length===1?50:25+i*(50/(pivos.length-1||1)), 78, 0, i, pivos.length));
+
+  return result;
+}
+
+function renderTeamTable(team){
+  let rows = team.players.map(p=>`
+    <tr>
+      <td>${p.nome}</td>
+      <td><span class="pos-badge">${POS_EMOJI[p.pos]||''} ${p.pos}</span></td>
+      <td><span class="pedra-badge pedra-${p.pedra.replace(/[^A-Za-z0-9]/g,'')}">${p.pedra}</span></td>
+      <td>${p.nivel?.toFixed?.(1)??p.nivel}</td>
+      <td>${'★'.repeat(p.impacto||1)}</td>
+    </tr>`).join('');
+  return `<tr style="background:var(--surface2);"><th>Nome</th><th>Posição</th><th>Pedra</th><th>Nível</th><th>Impacto</th></tr>${rows}`;
+}
+
+function setView(v){
+  document.querySelectorAll('.field-view').forEach(el=>el.style.display=v==='field'?'block':'none');
+  document.querySelectorAll('.table-view').forEach(el=>el.style.display=v==='table'?'block':'none');
+  document.getElementById('view-field-btn').classList.toggle('active',v==='field');
+  document.getElementById('view-table-btn').classList.toggle('active',v==='table');
+}
+
+// ============================================================
+//  EXPORT
+// ============================================================
+function exportPDF(){
+  const win = window.open('','_blank');
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Times Pelada</title>
+  <style>
+    body{font-family:Arial;padding:20px;font-size:12px;}
+    table{width:100%;border-collapse:collapse;margin-bottom:24px;}
+    th{background:#eee;padding:6px 10px;text-align:left;}
+    td{padding:5px 10px;border-bottom:1px solid #ddd;}
+    h2{margin-bottom:6px;}
+    .section{page-break-inside:avoid;}
+  </style></head><body>
+  <h1>⚽ Divisão de Times – Pelada Manager</h1>
+  ${currentTeams.map(t=>`
+    <div class="section">
+      <h2>${t.nome} — Força ${t.strength.toFixed(1)}</h2>
+      <table>
+        <tr><th>Nome</th><th>Posição</th><th>Pedra</th><th>Nível</th><th>Impacto</th></tr>
+        ${t.players.map(p=>`<tr><td>${p.nome}</td><td>${p.pos}</td><td>${p.pedra}</td><td>${p.nivel}</td><td>${p.impacto}</td></tr>`).join('')}
+      </table>
+    </div>
+  `).join('')}
+  </body></html>`;
+  win.document.write(html);
+  win.document.close();
+  win.print();
+}
+
+function exportExcel(){
+  const wb = XLSX.utils.book_new();
+  currentTeams.forEach(t=>{
+    const rows = [['Nome','Posição','Pedra','Nível','Impacto']];
+    t.players.forEach(p=>rows.push([p.nome,p.pos,p.pedra,p.nivel,p.impacto]));
+    rows.push([]);
+    rows.push(['Força Total','',t.strength.toFixed(1)]);
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    XLSX.utils.book_append_sheet(wb, ws, t.nome);
+  });
+  XLSX.writeFile(wb, 'pelada_times.xlsx');
+}
+
+// ============================================================
+//  MANAGE DB
+// ============================================================
+let editIdx = null;
+
+function renderDB(){
+  const q = (document.getElementById('db-search').value||'').toLowerCase();
+  const filtered = DB.map((p,i)=>({...p,_i:i})).filter(p=>p.nome.toLowerCase().includes(q));
+  document.getElementById('db-count-label').textContent = `${DB.length} jogadores cadastrados`;
+  document.getElementById('db-tbody').innerHTML = filtered.map(p=>`
+    <tr>
+      <td><strong>${p.nome}</strong></td>
+      <td><span class="pos-badge">${POS_EMOJI[p.pos]||''} ${p.pos}</span></td>
+      <td>${p.pos2?`<span class="pos-badge">${p.pos2}</span>`:'-'}</td>
+      <td><span class="pedra-badge pedra-${p.pedra.replace(/[^A-Za-z0-9]/g,'')}">${p.pedra}</span></td>
+      <td>${p.nivel?.toFixed?.(1)??p.nivel}</td>
+      <td>${'★'.repeat(p.impacto||1)}</td>
+      <td style="max-width:140px; font-size:0.8rem; color:var(--text-muted);">${p.obs||''}</td>
+      <td style="white-space:nowrap;">
+        <button class="btn btn-secondary btn-sm" onclick="openEditModal(${p._i})">✏️</button>
+        <button class="btn btn-danger btn-sm" onclick="deletePlayer(${p._i})">🗑</button>
+      </td>
+    </tr>`).join('');
+}
+
+function openAddModal(){
+  editIdx=null;
+  document.getElementById('modal-title').textContent='Adicionar Jogador';
+  ['f-nome','f-obs'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('f-pos').value='Ala';
+  document.getElementById('f-pos2').value='';
+  document.getElementById('f-pedra').value='B2';
+  document.getElementById('f-nivel').value='3';
+  document.getElementById('f-impacto').value='3';
+  document.getElementById('modal-overlay').classList.remove('hidden');
+}
+
+function openEditModal(i){
+  editIdx=i;
+  const p=DB[i];
+  document.getElementById('modal-title').textContent='Editar Jogador';
+  document.getElementById('f-nome').value=p.nome;
+  document.getElementById('f-pos').value=p.pos;
+  document.getElementById('f-pos2').value=p.pos2||'';
+  document.getElementById('f-pedra').value=p.pedra;
+  document.getElementById('f-nivel').value=p.nivel;
+  document.getElementById('f-impacto').value=p.impacto||3;
+  document.getElementById('f-obs').value=p.obs||'';
+  document.getElementById('modal-overlay').classList.remove('hidden');
+}
+
+function closeModal(e){
+  if(!e || e.target===document.getElementById('modal-overlay'))
+    document.getElementById('modal-overlay').classList.add('hidden');
+}
+
+function saveModal(){
+  const nome=document.getElementById('f-nome').value.trim();
+  if(!nome){ alert('Nome obrigatório'); return; }
+  const obj={
+    nome, pos:document.getElementById('f-pos').value,
+    pos2:document.getElementById('f-pos2').value,
+    pedra:document.getElementById('f-pedra').value,
+    nivel:parseFloat(document.getElementById('f-nivel').value)||3,
+    impacto:parseInt(document.getElementById('f-impacto').value)||3,
+    obs:document.getElementById('f-obs').value
+  };
+  if(editIdx===null) DB.push(obj);
+  else DB[editIdx]=obj;
+  saveDB();
+  document.getElementById('modal-overlay').classList.add('hidden');
+  renderDB();
+}
+
+function deletePlayer(i){
+  if(!confirm(`Excluir ${DB[i].nome}?`)) return;
+  DB.splice(i,1);
+  saveDB();
+  renderDB();
+}
+
+function importExcel(e){
+  const file=e.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    try{
+      const wb=XLSX.read(ev.target.result,{type:'binary'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const rows=XLSX.utils.sheet_to_json(ws,{defval:''});
+      let added=0;
+      rows.forEach(r=>{
+        const nome=(r['Jogador']||r['Nome']||r['nome']||'').trim();
+        if(!nome) return;
+        const exist=DB.findIndex(p=>p.nome.toLowerCase()===nome.toLowerCase());
+        const obj={
+          nome,
+          pos: r['Posição']||r['Posicao']||r['pos']||'Ala',
+          pos2: r['Pos. Sec.']||r['pos2']||'',
+          pedra: String(r['Pedra']||r['pedra']||'C').trim(),
+          nivel: parseFloat(r['Nível']||r['Nivel']||r['nivel'])||2,
+          impacto: parseInt(r['Impacto']||r['impacto'])||3,
+          obs: r['Observações']||r['obs']||''
+        };
+        if(exist>=0) DB[exist]=obj; else { DB.push(obj); added++; }
+      });
+      saveDB(); renderDB();
+      alert(`Importado! ${added} novos jogadores adicionados/atualizados.`);
+    }catch(err){ alert('Erro ao importar: '+err.message); }
+  };
+  reader.readAsBinaryString(file);
+  e.target.value='';
+}
+
+function exportDBExcel(){
+  const rows=[['Nome','Posição','Pos. Sec.','Pedra','Nível','Impacto','Observações']];
+  DB.forEach(p=>rows.push([p.nome,p.pos,p.pos2||'',p.pedra,p.nivel,p.impacto||3,p.obs||'']));
+  const ws=XLSX.utils.aoa_to_sheet(rows);
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Jogadores');
+  XLSX.writeFile(wb,'base_jogadores.xlsx');
+}
+
+// init
+renderDB();
+
+// ============================================================
+//  PWA — Manifest injetado inline (funciona em arquivo local)
+// ============================================================
+(function(){
+  const manifest = {
+    name: "Pelada Manager",
+    short_name: "Pelada",
+    description: "Divisão automática de times de futebol society",
+    start_url: ".",
+    display: "standalone",
+    background_color: "#0f1923",
+    theme_color: "#0f1923",
+    orientation: "portrait",
+    icons: [
+      { src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='32' fill='%230f1923'/><text y='130' x='96' text-anchor='middle' font-size='110'>⚽</text></svg>", sizes: "192x192", type: "image/svg+xml" },
+      { src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='80' fill='%230f1923'/><text y='360' x='256' text-anchor='middle' font-size='300'>⚽</text></svg>", sizes: "512x512", type: "image/svg+xml" }
+    ]
+  };
+  const blob = new Blob([JSON.stringify(manifest)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  document.getElementById('pwa-manifest').href = url;
+})();
+
+// ============================================================
+//  Botão de instalação
+// ============================================================
+let _deferredPrompt = null;
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  _deferredPrompt = e;
+  showInstallBanner();
+});
+
+function showInstallBanner(){
+  if(document.getElementById('install-banner')) return;
+  const banner = document.createElement('div');
+  banner.id = 'install-banner';
+  banner.innerHTML = `
+    <div style="position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
+      background:#f5c518;color:#0f1923;padding:12px 20px;border-radius:12px;
+      font-weight:700;font-size:0.9rem;box-shadow:0 4px 20px rgba(0,0,0,0.4);
+      display:flex;align-items:center;gap:12px;z-index:9999;max-width:340px;width:90%;">
+      <span>📲 Instalar como app</span>
+      <button onclick="installPWA()" style="background:#0f1923;color:#f5c518;border:none;
+        border-radius:8px;padding:6px 14px;font-weight:700;cursor:pointer;font-size:0.85rem;">Instalar</button>
+      <button onclick="this.closest('#install-banner').remove()" style="background:none;border:none;
+        cursor:pointer;font-size:1.1rem;color:#0f1923;padding:0 2px;">✕</button>
+    </div>`;
+  document.body.appendChild(banner);
+}
+
+async function installPWA(){
+  if(!_deferredPrompt) return;
+  _deferredPrompt.prompt();
+  const { outcome } = await _deferredPrompt.userChoice;
+  _deferredPrompt = null;
+  const banner = document.getElementById('install-banner');
+  if(banner) banner.remove();
+}
+
+// Service Worker inline para funcionar offline
+if('serviceWorker' in navigator){
+  const swCode = `
+    const CACHE = 'pelada-v1';
+    const CDN = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    self.addEventListener('install', e => {
+      e.waitUntil(caches.open(CACHE).then(c => c.add(CDN).catch(()=>{})));
+      self.skipWaiting();
+    });
+    self.addEventListener('fetch', e => {
+      e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).catch(() => new Response('', {status:503}))));
+    });
+  `;
+  const swBlob = new Blob([swCode], {type:'text/javascript'});
+  const swUrl = URL.createObjectURL(swBlob);
+  navigator.serviceWorker.register(swUrl).catch(()=>{});
+}
+</script>
+</body>
+</html>
